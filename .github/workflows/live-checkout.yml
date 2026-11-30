@@ -1,0 +1,28 @@
+name: Live checkout
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/live-checkout.yml']
+permissions:
+  contents: read
+jobs:
+  purchase:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[verify live checkout]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TEST_BASE_URL: https://eneba-marketplace-seven.vercel.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check production database readiness without authentication
+        run: |
+          curl --fail --silent --show-error --retry 6 --retry-all-errors "$TEST_BASE_URL/api/health" | jq -e '.ready == true'
+      - name: Purchase and reopen one live demo key in Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/live-browser" playwright@1.56.1
+          "$RUNNER_TEMP/live-browser/node_modules/.bin/playwright" install --with-deps chromium
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/live-browser/node_modules/playwright" node tests/browser.mjs
