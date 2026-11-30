@@ -1,0 +1,11 @@
+{
+  "name": "arcade-relay-sql-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test checkout.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.4.1"
+  }
+}

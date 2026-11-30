@@ -1,0 +1,46 @@
+name: Marketplace checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        # Isolated, temporary CI database bound to the runner loopback.
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: relay_test
+        ports: ['127.0.0.1:5432:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - run: npm ci && npm test
+        working-directory: tests
+      - run: go vet ./... && go test -race -v ./...
+        working-directory: backend
+        env:
+          TEST_DATABASE_URL: postgres://postgres@localhost:5432/relay_test?sslmode=disable
+      - name: Buy a demo key in Chromium against the real Go server
+        env:
+          DATABASE_URL: postgres://postgres@localhost:5432/relay_test?sslmode=disable
+          COOKIE_SECURE: 'false'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/relay-browser" playwright@1.56.1
+          "$RUNNER_TEMP/relay-browser/node_modules/.bin/playwright" install --with-deps chromium
+          (cd backend && go build -o "$RUNNER_TEMP/relay-api" .)
+          STATIC_DIR="$PWD/frontend/dist" "$RUNNER_TEMP/relay-api" &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          curl --fail --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8080/api/health
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/relay-browser/node_modules/playwright" node tests/browser.mjs
