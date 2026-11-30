@@ -57,7 +57,16 @@ try {
   await page.getByRole('link', { name: 'New here? Create an account' }).click()
   await page.getByLabel('Email address').fill(randomUUID() + '@example.test')
   await page.getByLabel('Password', { exact: true }).fill(randomUUID())
-  await page.getByRole('button', { name: 'Create account' }).click()
+  const [registration] = await Promise.all([
+    page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/register' &&
+      response.request().method() === 'POST'
+    ),
+    page.getByRole('button', { name: 'Create account' }).click(),
+  ])
+  assert.equal(registration.status(), 200, 'Registration must return HTTP 200')
+  await page.waitForURL('**/#/checkout')
+  await page.getByRole('heading', { name: 'Checkout', exact: true }).waitFor()
   await page.getByLabel('Simulated payment').selectOption('decline')
   await page.getByRole('button', { name: /^Pay €/ }).click()
   await page

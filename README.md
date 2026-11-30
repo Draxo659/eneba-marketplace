@@ -109,8 +109,8 @@ Set `TEST_DATABASE_URL` **before** the Go test command to enable the native inte
 
 The root `Dockerfile` builds the UI and Go executable into one non-root runtime image. `render.yaml` requests a free Docker web service and free PostgreSQL instance. Render injects the internal database connection string and supplies HTTPS. No database credentials belong in GitHub.
 
-1. Push this directory as the repository root, including `.github/workflows`, and check the **Marketplace checks** workflow.
-2. In Render, choose **New → Blueprint**, connect the repository/branch, verify that both resources show **Free**, and apply the blueprint. If the service name is already taken, edit its name before applying.
+1. Check the [Marketplace checks workflow](https://github.com/Draxo659/eneba-marketplace/actions/workflows/test.yml) on the commit you plan to deploy.
+2. [Open the Render blueprint for this repository](https://render.com/deploy?repo=https://github.com/Draxo659/eneba-marketplace). Sign in, choose a workspace and confirm that the Docker web service and PostgreSQL database both show **Free**. Apply the blueprint. If Render reports a name collision, choose an available service name.
 3. Open the exact public service URL shown by Render. Check `/api/health` for `{"ready":true}`. In a private browser window, complete the decline-then-approve walkthrough above and reopen the receipt.
 4. Submit the actual GitHub URL, verified public URL and full conversation to the original registration email within the assignment’s seven-day window.
 
