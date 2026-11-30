@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "go",
+  "buildCommand": "npm ci --prefix frontend && npm run build --prefix frontend && go build -trimpath -o server ."
+}

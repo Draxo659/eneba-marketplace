@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.25.x'
-          cache-dependency-path: backend/go.sum
+          cache-dependency-path: go.sum
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -28,7 +28,6 @@ jobs:
       - run: npm ci && npm test
         working-directory: tests
       - run: go vet ./... && go test -race -v ./...
-        working-directory: backend
         env:
           TEST_DATABASE_URL: postgres://postgres@localhost:5432/relay_test?sslmode=disable
       - name: Buy a demo key in Chromium against the real Go server

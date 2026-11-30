@@ -1,4 +1,4 @@
-package main
+package marketplace
 
 import (
 	"context"
@@ -8,15 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"mime"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
-	_ "github.com/lib/pq"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 //go:embed migrations/*.sql
@@ -117,7 +117,7 @@ func (s server) health(w http.ResponseWriter, r *http.Request) error {
 	return send(w, map[string]bool{"ready": true})
 }
 
-func (s server) routes(dir string) http.Handler {
+func (s server) routes(assets fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", route(s.health))
 	mux.HandleFunc("GET /api/catalog", route(s.catalog))
@@ -140,11 +140,11 @@ func (s server) routes(dir string) http.Handler {
 	mux.HandleFunc("GET /api/", missing)
 	mux.HandleFunc("POST /api/", missing)
 
-	files := http.FileServer(http.Dir(dir))
+	files := http.FileServerFS(assets)
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" || (!strings.Contains(r.URL.Path, ".") && !strings.HasPrefix(r.URL.Path, "/assets/")) {
 			w.Header().Set("Cache-Control", "no-cache")
-			http.ServeFile(w, r, filepath.Join(dir, "index.html"))
+			http.ServeFileFS(w, r, assets, "index.html")
 			return
 		}
 		files.ServeHTTP(w, r)
@@ -152,18 +152,20 @@ func (s server) routes(dir string) http.Handler {
 	return http.NewCrossOriginProtection().Handler(mux)
 }
 
-func main() {
+// Run serves the storefront and API on one origin.
+func Run(assets fs.FS) {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		log.Fatal("Set DATABASE_URL")
 	}
-	db, err := sql.Open("postgres", dsn)
+	db, err := sql.Open("pgx", dsn)
 	if err != nil {
 		log.Fatal("Invalid database configuration")
 	}
 	defer db.Close()
-	db.SetMaxOpenConns(12)
-	db.SetMaxIdleConns(4)
+	db.SetMaxOpenConns(4)
+	db.SetMaxIdleConns(2)
+	db.SetConnMaxIdleTime(time.Minute)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	if err := migrate(ctx, db); err != nil {
@@ -174,13 +176,12 @@ func main() {
 	if port == "" {
 		port = "8080"
 	}
-	dir := os.Getenv("STATIC_DIR")
-	if dir == "" {
-		dir = "../frontend/dist"
+	if dir := os.Getenv("STATIC_DIR"); dir != "" {
+		assets = os.DirFS(dir)
 	}
 	s := server{db, os.Getenv("COOKIE_SECURE") != "false"}
 	srv := http.Server{
-		Addr: ":" + port, Handler: s.routes(dir), ReadHeaderTimeout: 5*time.Second,
+		Addr: ":" + port, Handler: s.routes(assets), ReadHeaderTimeout: 5*time.Second,
 		ReadTimeout: 15*time.Second, WriteTimeout: 30*time.Second, IdleTimeout: 60*time.Second,
 	}
 	log.Print("Arcade Relay listening on port ", port)

@@ -1,4 +1,4 @@
-package main
+package marketplace
 
 import (
   "bytes"
@@ -37,16 +37,16 @@ func TestCartValidation(t *testing.T) {
 func TestMarketplaceHTTP(t *testing.T) {
   dsn:=os.Getenv("TEST_DATABASE_URL")
   if dsn=="" {t.Skip("Set TEST_DATABASE_URL to an isolated PostgreSQL database")}
-  admin,err:=sql.Open("postgres",dsn); if err!=nil {t.Fatal(err)}; defer admin.Close()
+  admin,err:=sql.Open("pgx",dsn); if err!=nil {t.Fatal(err)}; defer admin.Close()
   namespace:="test_"+randomHex(8)
   if _,err=admin.Exec("CREATE EXTENSION IF NOT EXISTS pg_trgm");err!=nil {t.Fatal(err)}
   if _,err=admin.Exec("CREATE SCHEMA "+namespace);err!=nil {t.Fatal(err)}
   defer admin.Exec("DROP SCHEMA "+namespace+" CASCADE")
   u,err:=url.Parse(dsn);if err!=nil {t.Fatal(err)}
   q:=u.Query();q.Set("search_path",namespace+",public");u.RawQuery=q.Encode()
-  db,err:=sql.Open("postgres",u.String());if err!=nil {t.Fatal(err)};defer db.Close()
+  db,err:=sql.Open("pgx",u.String());if err!=nil {t.Fatal(err)};defer db.Close()
   for i:=0;i<2;i++ {if err=migrate(context.Background(),db);err!=nil {t.Fatal(err)}}
-  app:=httptest.NewServer((server{db,false}).routes(t.TempDir()));defer app.Close()
+  app:=httptest.NewServer((server{db,false}).routes(os.DirFS(t.TempDir())));defer app.Close()
   client:=func()*http.Client{jar,_:=cookiejar.New(nil);return &http.Client{Jar:jar}}
   visit:=func(c *http.Client,method,path string,data any,want int,out any){
     t.Helper()

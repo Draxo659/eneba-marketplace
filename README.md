@@ -18,15 +18,14 @@ Open [the local storefront](http://localhost:8080). PostgreSQL data lives in the
 Use PostgreSQL 16 with the `pg_trgm` extension available, Go 1.25 or newer, and Node 22.12+ or 24. Create an empty database owned by the application role. The role must be able to create tables and enable `pg_trgm`, or an administrator can enable the extension first.
 
 1. In the API terminal, set `DATABASE_URL` to your PostgreSQL connection URL and `COOKIE_SECURE=false` for local HTTP. In PowerShell use `$env:NAME = 'value'`. Put real connection details only in your private environment.
-2. Run `cd backend`, `go mod download`, then `go run .`. The server applies pending migrations before listening.
-3. In another terminal, run `cd frontend`, `npm ci`, then `npm run dev`. Open the address Vite prints. Vite proxies `/api` to port 8080.
-4. To test the production UI locally, run `npm run build` in `frontend`. A Go server started from `backend` serves that build at port 8080.
+2. From the repository root, run `npm ci --prefix frontend`, `npm run build --prefix frontend`, then `go run .`. The Go executable embeds the built storefront, applies pending migrations and listens on port 8080.
+3. For frontend development, run `npm run dev --prefix frontend` in a second terminal. Vite proxies API requests to port 8080. Rebuild the UI before rebuilding the production binary.
 
 | Variable | Used by | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | Go | Required PostgreSQL URL. Use the provider’s connection settings in deployment. |
 | `PORT` | Go | HTTP port. Defaults to 8080. |
-| `STATIC_DIR` | Go | Built frontend directory. Defaults to `../frontend/dist`; the image sets `/app/public`. |
+| `STATIC_DIR` | Go | Optional directory overriding the storefront embedded in the executable. |
 | `COOKIE_SECURE` | Go | Secure cookies by default. Set to `false` on local HTTP only. |
 | `POSTGRES_PASSWORD` | Compose | Required local database password. Generate a hex value to keep the connection URL well formed. |
 | `TEST_DATABASE_URL` | Go integration suite | Dedicated test database. Tests create and drop their own uniquely named schema. |
@@ -93,7 +92,7 @@ npm run build
 cd ../tests
 npm ci
 npm test
-cd ../backend
+cd ..
 go vet ./...
 go test -race -v ./...
 ```
@@ -105,16 +104,16 @@ Set `TEST_DATABASE_URL` **before** the Go test command to enable the native inte
 - `tests/browser.mjs` drives Chromium through a purchase, a decline, receipt reload, history, sign-out, global search and responsive layout. Run against a disposable server because this test creates an account and consumes a demo key. The CI workflow installs Playwright and Chromium separately. For a local run, install Playwright in `tests` using `npm install --no-save --package-lock=false playwright@1.56.1`, run `npx playwright install chromium`, then `node browser.mjs`. Set `TEST_BASE_URL` to override the default `http://127.0.0.1:8080`.
 - `.github/workflows/test.yml` builds the UI, runs the SQL tests and the Go race-enabled suite, then runs Chromium against the built Go server. A workflow file alone does not establish that CI passed.
 
-## Deploy on Render Free
+## Deploy on Vercel Hobby and Neon Free
 
-The root `Dockerfile` builds the UI and Go executable into one non-root runtime image. `render.yaml` requests a free Docker web service and free PostgreSQL instance. Render injects the internal database connection string and supplies HTTPS. No database credentials belong in GitHub.
+1. In the [Neon console](https://console.neon.tech/), create a dedicated Free project with PostgreSQL 16. In **Connect**, select the application database and enable connection pooling. Copy the full connection string, including its TLS parameters.
+2. In your personal [Vercel Hobby workspace](https://vercel.com/new), import the existing GitHub repository `Draxo659/eneba-marketplace`. Grant access to this repository and keep the Root Directory at the repository root. The committed `vercel.json` selects the Go framework and the build command.
+3. Before clicking **Deploy**, add a Production environment variable named `DATABASE_URL` and paste the Neon connection string into its private value. Mark the value sensitive when the option is available. Use the production branch only with this database. A preview that needs data should use a separate Neon branch or database.
+4. Deploy from `main`. Vercel builds the frontend and the Go server during deployment. On startup the server connects with pgx, applies pending migrations under a PostgreSQL transaction lock and seeds the demo inventory once. It reuses a small connection pool and sets Secure cookies by default.
+5. Open the production domain shown by Vercel. Check `/api/health` for `{"ready":true}`, then complete the buying flow above. A deployment marked Ready confirms the build. A completed purchase confirms the database, login cookie and delivery work together.
+6. For an automated live browser test, run the Chromium test described above with `TEST_BASE_URL` set to that production HTTPS origin. Each test creates one account and buys one demo key. Keep the credentials and key out of the submission.
 
-1. Check the [Marketplace checks workflow](https://github.com/Draxo659/eneba-marketplace/actions/workflows/test.yml) on the commit you plan to deploy.
-2. [Open the Render blueprint for this repository](https://render.com/deploy?repo=https://github.com/Draxo659/eneba-marketplace). Sign in, choose a workspace and confirm that the Docker web service and PostgreSQL database both show **Free**. Apply the blueprint. If Render reports a name collision, choose an available service name.
-3. Open the exact public service URL shown by Render. Check `/api/health` for `{"ready":true}`. In a private browser window, complete the decline-then-approve walkthrough above and reopen the receipt.
-4. Submit the actual GitHub URL, verified public URL and full conversation to the original registration email within the assignment’s seven-day window.
-
-Render’s free web service can sleep after 15 minutes idle. The free PostgreSQL instance currently expires after 30 days. Allow for a cold start during review and check the database expiry against the interview date. [Render free-tier documentation](https://render.com/docs/free)
+This internship demo uses simulated payments and fictional inventory. The hosting services may take a moment to wake after inactivity. [Vercel Go runtime](https://vercel.com/docs/functions/runtimes/go) · [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Neon Free](https://neon.com/pricing)
 
 ## Scope and limitations
 
