@@ -55,8 +55,15 @@ try {
   await page.getByRole('link', { name: 'View cart' }).click()
   await page.getByRole('link', { name: 'Sign in to checkout' }).click()
   await page.getByRole('link', { name: 'New here? Create an account' }).click()
+  // Both forms have Email and Password fields. Wait for the registration form
+  // to replace the login form before typing into either one.
+  await page.getByRole('heading', { name: 'Create an account', exact: true }).waitFor()
   await page.getByLabel('Email address').fill(randomUUID() + '@example.test')
   await page.getByLabel('Password', { exact: true }).fill(randomUUID())
+  const invalid = await page.locator('.auth input:invalid').evaluateAll(
+    inputs => inputs.map(input => input.name)
+  )
+  assert.deepEqual(invalid, [], 'Registration fields must pass browser validation')
   const [registration] = await Promise.all([
     page.waitForResponse(response =>
       new URL(response.url()).pathname === '/api/register' &&
