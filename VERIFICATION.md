@@ -1,6 +1,8 @@
 # Assignment check
 
-This is a handoff record for the local build. The separate conversation file contains the visible user and assistant messages.
+[![Marketplace checks](https://github.com/Draxo659/eneba-marketplace/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Draxo659/eneba-marketplace/actions/workflows/test.yml)
+
+The table records local verification and the checks that run on GitHub. The linked run for each commit reports its result. The downloadable bundle keeps the visible user and assistant conversation in a separate Markdown file.
 
 | PDF item | Implementation | Verification at handoff |
 | --- | --- | --- |
@@ -10,14 +12,17 @@ This is a handoff record for the local build. The separate conversation file con
 | Global search, partial names and typos | Shared catalog query from the header on every route | Tested “overdr” and “overdirve”. Chrome opened Neon Overdrive from the typo search. |
 | Product and seller comparison | Three offers per seeded product, independent stock and prices | Verified all eight seed products have three sellers and viewed seller selection in Chrome. |
 | Cart, simulated payment and digital delivery | Persistent cart, declined/approved simulator, owner receipt, one allocation per key | Eight SQL tests passed. Browser scenario exercised decline, approval, key delivery and receipt reload. |
-| Authentication and own orders | Password hashing, expiring cookie sessions, Go authentication checks and owner-scoped SQL | Production SQL returned zero records for a different account. Browser flow used a test session transport. Real Go cookie/login/logout checks are written and still await native execution. |
-| Reliable checkout | Server prices, stable request UUID, deterministic offer locking and a unique key constraint | Verified stale prices, replay, changed payload, failed multi-line carts, unchanged stock after a decline and duplicate-key rejection. A two-client last-key race test is included for native PostgreSQL. |
-| GitHub repository and live free-tier URL | Git-ready sources, GitHub Actions and Render Free blueprint | Public repository and deployment have not been verified. |
+| Authentication and own orders | Password hashing, expiring cookie sessions, Go authentication checks and owner-scoped SQL | The native Go HTTP suite passed against PostgreSQL 16. A guest receives 401, a second buyer receives 404 for the first buyer’s receipt and sees an empty history, and logout invalidates the session. |
+| Reliable checkout | Server prices, stable request UUID, deterministic offer locking and a unique key constraint | Verified stale prices, replay, changed payload, failed multi-line carts, unchanged stock after a decline and duplicate-key rejection. In native CI, two authenticated clients competed for one remaining key. One received HTTP 200 and the other HTTP 409. |
+| GitHub repository and live free-tier URL | Git-ready sources, GitHub Actions and Render Free blueprint | The public [GitHub repository](https://github.com/Draxo659/eneba-marketplace) contains the source. The public hosting URL requires a separate post-deployment check. |
 | Full agent history | Separate Markdown copy of visible messages in this implementation thread | Native thread export returned an error. The copy is maintained from the conversation and kept separate from this review. |
 
 ## Test boundaries
 
-The local SQL checks used PGlite. The Chrome checks used the compiled React application, original artwork and production SQL with an in-process test transport. The transport supplied simulated account/session HTTP responses. It was temporary test infrastructure and is absent from the application. A native Go compiler and Docker CLI were unavailable in this environment, and the shell could not reach the package registries. The native integration suite, Docker build and deployed buying flow must still be run. The GitHub workflow includes the Go server and a native PostgreSQL service for the same browser scenario.
+Local SQL tests used PGlite. The first local Chrome test used an in-process HTTP test transport. GitHub CI runs the Go HTTP suite with the race detector against a real PostgreSQL 16 service, including concurrent purchases, and runs all eight SQL tests.
+
+The browser job builds the deployment Dockerfile, starts the container, waits for its health check, and drives Chromium through registration, a declined payment, successful checkout, key retrieval, history and logout. A green **Marketplace checks** run means this journey passed against the real service inside CI. That run and public-URL verification are distinct: the latter also exercises the hosting provider, HTTPS and production cookie settings.
+
 
 ## Interview walkthrough
 
