@@ -14,7 +14,7 @@ The table records local verification and the checks that run on GitHub. The link
 | Cart, simulated payment and digital delivery | Persistent cart, declined/approved simulator, owner receipt, one allocation per key | Eight SQL tests passed. Browser scenario exercised decline, approval, key delivery and receipt reload. |
 | Authentication and own orders | Password hashing, expiring cookie sessions, Go authentication checks and owner-scoped SQL | The native Go HTTP suite passed against PostgreSQL 16. A guest receives 401, a second buyer receives 404 for the first buyer’s receipt and sees an empty history, and logout invalidates the session. |
 | Reliable checkout | Server prices, stable request UUID, deterministic offer locking and a unique key constraint | Verified stale prices, replay, changed payload, failed multi-line carts, unchanged stock after a decline and duplicate-key rejection. In native CI, two authenticated clients competed for one remaining key. One received HTTP 200 and the other HTTP 409. |
-| GitHub repository and live free-tier URL | GitHub Actions, Vercel Go configuration and Neon PostgreSQL setup | The public [GitHub repository](https://github.com/Draxo659/eneba-marketplace) contains the source. The public hosting URL requires a separate post-deployment check. |
+| GitHub repository and live free-tier URL | GitHub Actions, Vercel Go configuration and Neon PostgreSQL setup | The public [GitHub repository](https://github.com/Draxo659/eneba-marketplace) contains the source. [Arcade Relay](https://eneba-marketplace-seven.vercel.app) passed the [public Chromium checkout test](https://github.com/Draxo659/eneba-marketplace/actions/runs/46459283218). |
 | Full agent history | Separate Markdown copy of visible messages in this implementation thread | Native thread export returned an error. The copy is maintained from the conversation and kept separate from this review. |
 
 ## Test boundaries
@@ -23,6 +23,12 @@ Local SQL tests used PGlite. The first local Chrome test used an in-process HTTP
 
 The browser job builds the deployment Dockerfile, starts the container, waits for its health check, and drives Chromium through registration, a declined payment, successful checkout, key retrieval, history and logout. A green **Marketplace checks** run means this journey passed against the real service inside CI. That run and public-URL verification are distinct: the latter also exercises the hosting provider, HTTPS and production cookie settings.
 
+
+## Public deployment verification
+
+The HTTPS production test starts with an anonymous browser at the published domain. It opens a product through a typo search, selects an offer, registers a fresh buyer and checks that the session cookie is Secure and HttpOnly. It declines the first payment, approves the second, reads the delivered demo key, reloads, and reopens the paid receipt from order history to confirm the same key. Signing out protects the history again. The test consumes one demo key and does not print its value.
+
+[Production storefront](https://eneba-marketplace-seven.vercel.app) · [Chromium test on the public URL](https://github.com/Draxo659/eneba-marketplace/actions/runs/46459283218)
 
 ## Interview walkthrough
 

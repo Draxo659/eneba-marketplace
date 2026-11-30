@@ -2,6 +2,8 @@
 
 An Eneba-inspired marketplace for fictional digital games, built with React, TypeScript, Go and PostgreSQL. Browse games, compare three sellers, pay with a simulator, and retrieve the purchased demo keys from your account.
 
+[Open the live marketplace](https://eneba-marketplace-seven.vercel.app) · [Public checkout test](https://github.com/Draxo659/eneba-marketplace/actions/runs/46459283218)
+
 ## Run locally with Docker
 
 Install Docker with Compose v2 and run these commands from the project root. The first command generates a local database password in the ignored `.env` file and refuses to overwrite an existing one. Node is only needed for that convenience command. You can also copy `.env.example` and set a fresh, random hexadecimal value yourself.
@@ -105,6 +107,8 @@ Set `TEST_DATABASE_URL` **before** the Go test command to enable the native inte
 - `.github/workflows/test.yml` builds the UI, runs the SQL tests and the Go race-enabled suite, then runs Chromium against the built Go server. A workflow file alone does not establish that CI passed.
 
 ## Deploy on Vercel Hobby and Neon Free
+
+The running demo uses one Vercel Go server and one Neon database. Vercel received the tracked application files from commit `5931ec1` directly. Future application changes require another deployment until the repository is linked in Vercel.
 
 1. In the [Neon console](https://console.neon.tech/), create a dedicated Free project with PostgreSQL 16. In **Connect**, select the application database and enable connection pooling. Copy the full connection string, including its TLS parameters.
 2. In your personal [Vercel Hobby workspace](https://vercel.com/new), import the existing GitHub repository `Draxo659/eneba-marketplace`. Grant access to this repository and keep the Root Directory at the repository root. The committed `vercel.json` selects the Go framework and the build command.
